@@ -1,0 +1,4 @@
+.dev.vars
+.wrangler/
+server/data.json
+node_modules/

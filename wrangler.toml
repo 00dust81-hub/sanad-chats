@@ -1,0 +1,16 @@
+# دردشات سند | Sanad — خادم Cloudflare Workers (مجاني، بلا بطاقة)
+# النشر: npx wrangler deploy ثم عيّن سر المالك: npx wrangler secret put OWNER_PASSWORD
+name = "sanad-chats-server"
+main = "server/worker.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Durable Object واحد يحفظ البيانات والحضور والرسائل اللحظية.
+# new_sqlite_classes = التخزين المجاني المتاح في خطة Workers Free.
+[[durable_objects.bindings]]
+name = "SANAD_HUB"
+class_name = "SanadHub"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["SanadHub"]
