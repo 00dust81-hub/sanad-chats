@@ -6,34 +6,72 @@
 <title>دردشات سند | Sanad</title>
 <meta name="description" content="منصة دردشات متخصصة وفرق ومفاتيح توصيل للوكلاء">
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#0f766e">
+<meta name="theme-color" content="#075e54">
 <style>
-*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;background:#f4f6f5;color:#17201d}
-header{background:#0f766e;color:#fff;padding:14px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
-header h1{font-size:22px;margin:0}.sub{opacity:.9;font-size:13px}
-button{border:0;border-radius:10px;padding:9px 13px;background:#0f766e;color:#fff;cursor:pointer;font:inherit}
-button.ghost{background:#fff;color:#0f766e;border:1px solid #0f766e}button.light{background:#e6f4f1;color:#0b4f4a}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Tahoma,Arial,sans-serif;background:#d9dbd5;color:#111b21}
+header{background:linear-gradient(135deg,#075e54,#008069 55%,#0a7c66);color:#fff;padding:14px 18px;display:flex;gap:8px;align-items:center;justify-content:space-between;border-bottom:3px solid #c9a227;box-shadow:0 2px 12px #0003;position:sticky;top:0;z-index:40}
+header h1{font-size:21px;margin:0;letter-spacing:.2px}
+button{border:0;border-radius:999px;padding:9px 16px;background:#008069;color:#fff;cursor:pointer;font:inherit;transition:transform .15s,box-shadow .15s,background .15s}
+button:hover{box-shadow:0 3px 10px #0002}button:active{transform:scale(.97)}
+button.ghost{background:#fff;color:#075e54;border:1px solid #d1d7db}button.light{background:#e7f6f2;color:#075e54}
 button.danger{background:#b42318}button:disabled{opacity:.55}
-input,select,textarea{width:100%;padding:10px;border:1px solid #cbd5d1;border-radius:10px;font:inherit;background:#fff}
+input,select,textarea{width:100%;padding:11px 14px;border:1px solid #d1d7db;border-radius:12px;font:inherit;background:#fff;outline:none}
+input:focus,select:focus,textarea:focus{border-color:#00a884;box-shadow:0 0 0 3px #00a88422}
 label{display:block;margin:10px 0 5px;font-weight:600}
-.wrap{max-width:1100px;margin:auto;padding:16px}.grid{display:grid;grid-template-columns:320px 1fr;gap:14px}
-.card{background:#fff;border:1px solid #dde5e2;border-radius:16px;padding:16px;box-shadow:0 2px 10px #0001}
-.chatitem{display:flex;gap:10px;align-items:center;width:100%;text-align:right;background:#fff;color:#17201d;border:1px solid #e2e8e5;margin:7px 0}
-.dot{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:#fff;flex:0 0 auto}
-.msgs{height:52vh;overflow:auto;padding:8px;background:#f8faf9;border-radius:12px}
-.msg{max-width:85%;padding:10px 12px;border-radius:14px;margin:8px 0;white-space:pre-wrap;line-height:1.7}
-.me{background:#d9f2ec;margin-right:auto}.ai{background:#fff;border:1px solid #e2e8e5;margin-left:auto}
+.wrap{max-width:1150px;margin:auto;padding:14px}.grid{display:grid;grid-template-columns:360px 1fr;gap:0;background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 6px 30px #0002;min-height:78vh}
+.card{background:#fff;padding:16px}
+aside.card{border-left:1px solid #e9edef;background:#fff}
+section.card.conv{background:#ece5dd;background-image:radial-gradient(#00000008 1px,transparent 1px);background-size:22px 22px;display:flex;flex-direction:column}
+.chatitem{display:flex;gap:12px;align-items:center;width:100%;text-align:right;background:#fff;color:#111b21;border:0;border-bottom:1px solid #f0f2f5;border-radius:0;padding:12px 10px;margin:0;transition:background .15s}
+.chatitem:hover{background:#f5f6f6}.chatitem.active{background:#e7f6f2}
+.avwrap{position:relative;flex:0 0 auto}
+.avatar,.dot{width:50px;height:50px;border-radius:50%;object-fit:cover}
+.dot{display:grid;place-items:center;color:#fff;font-size:22px}
+.ondot{position:absolute;bottom:1px;inset-inline-start:1px;width:14px;height:14px;border-radius:50%;background:#25d366;border:2.5px solid #fff}
+.ci-main{flex:1;min-width:0}.ci-top{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.ci-name{font-weight:700;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ci-time{font-size:12px;color:#667781;flex:0 0 auto}.ci-time.hot{color:#00a884;font-weight:700}
+.ci-last{color:#667781;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.msgs{flex:1;overflow:auto;padding:14px 10px;min-height:46vh}
+.msg{max-width:min(78%,560px);padding:8px 12px 6px;border-radius:12px;margin:6px 0;white-space:pre-wrap;line-height:1.65;box-shadow:0 1px 2px #0002;animation:pop .22s ease;position:relative}
+@keyframes pop{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.me{background:#d9fdd3;margin-inline-start:auto;border-start-start-radius:12px;border-start-end-radius:2px}
+.ai{background:#fff;margin-inline-end:auto;border-start-end-radius:12px;border-start-start-radius:2px}
+.msg .meta{display:block;text-align:left;font-size:11px;color:#667781;margin-top:2px}
+.msg .ticks{color:#53bdeb;font-weight:700}
+.sendrow{display:flex;gap:8px;align-items:flex-end}
+.sendrow textarea{flex:1;border-radius:26px;padding:12px 16px;resize:none;box-shadow:0 1px 3px #0001}
+#sendBtn{width:52px;height:52px;border-radius:50%;background:#00a884;font-size:20px;flex:0 0 auto;box-shadow:0 3px 10px #00a88455}
+#sendBtn:hover{background:#008069}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}.row button{flex:0 0 auto}
-.hidden{display:none!important}
-.avatar{width:38px;height:38px;border-radius:50%;object-fit:cover;flex:0 0 auto}
-.online{color:#067647;font-weight:700;font-size:13px}.online::before{content:'● ';color:#12b76a}
-#drawer{position:fixed;top:0;right:0;height:100dvh;width:min(320px,88vw);background:#fff;z-index:50;box-shadow:-4px 0 24px #0003;padding:18px;transform:translateX(105%);transition:transform .25s;overflow:auto}
-#drawer.open{transform:none}#drawer button{display:block;width:100%;text-align:right;margin:8px 0}
-#scrim{position:fixed;inset:0;background:#0007;z-index:49}
-.empty{text-align:center;color:#66736e;padding:28px 8px}.muted{color:#66736e;font-size:14px}.badge{display:inline-block;background:#e6f4f1;color:#0b4f4a;border-radius:999px;padding:3px 9px;font-size:13px}
-pre{white-space:pre-wrap;background:#f1f5f4;padding:12px;border-radius:12px;direction:ltr;text-align:left}
+.hidden{display:none!important}.muted{color:#667781;font-size:14px}
+.badge{display:inline-block;background:#ffffff2b;color:#fff;border:1px solid #c9a22788;border-radius:999px;padding:3px 11px;font-size:13px}
+.card .badge{background:#e7f6f2;color:#075e54;border-color:#c9a22766}
+.online{color:#008069;font-weight:700;font-size:13px}
+pre{white-space:pre-wrap;background:#f0f2f5;padding:12px;border-radius:12px;direction:ltr;text-align:left}
 dialog{border:0;border-radius:18px;max-width:560px;width:calc(100% - 28px);padding:20px}
-@media(max-width:760px){.grid{grid-template-columns:1fr}.msgs{height:46vh}}
+#drawer{position:fixed;top:0;right:0;height:100dvh;width:min(320px,88vw);background:linear-gradient(180deg,#0b2e2a,#075e54);color:#fff;z-index:50;box-shadow:-6px 0 30px #0005;padding:18px;transform:translateX(105%);transition:transform .28s ease;overflow:auto;border-left:3px solid #c9a227}
+#drawer.open{transform:none}
+#drawer button{display:block;width:100%;text-align:right;margin:8px 0;background:#ffffff14;color:#fff;border:1px solid #ffffff2b}
+#drawer button:hover{background:#ffffff26}
+#scrim{position:fixed;inset:0;background:#0b141a99;z-index:49;backdrop-filter:blur(2px)}
+.empty{text-align:center;color:#667781;padding:30px 8px}
+#backBtn{display:none}
+#auth{border-radius:18px;box-shadow:0 6px 30px #0002}
+#panel{border-radius:18px;margin-top:14px;box-shadow:0 6px 30px #0002}
+.convhead{display:flex;gap:10px;align-items:center;background:#f0f2f5;margin:-16px -16px 0;padding:10px 16px;border-bottom:1px solid #e9edef}
+.convhead h2{margin:0;font-size:18px;display:flex;gap:10px;align-items:center}
+.convhead .avatar,.convhead .dot{width:42px;height:42px;font-size:19px}
+@media(max-width:760px){
+ .wrap{padding:0}.grid{grid-template-columns:1fr;border-radius:0;min-height:calc(100dvh - 66px)}
+ section.card.conv{display:none}
+ body.chat-open section.card.conv{display:flex}
+ body.chat-open aside.card{display:none}
+ #backBtn{display:inline-block;background:transparent;color:#075e54;font-size:22px;padding:4px 8px;box-shadow:none}
+ .msg{max-width:88%}.msgs{min-height:0}
+ header h1{font-size:18px}
+}
 </style>
 </head>
 <body>
@@ -90,12 +128,11 @@ dialog{border:0;border-radius:18px;max-width:560px;width:calc(100% - 28px);paddi
     <label>الأيقونة</label><input id="newChatIcon" value="💬" maxlength="4">
     <p><button id="addChatBtn">اعمل الدردشة</button></p>
    </aside>
-   <section class="card">
-    <div class="row"><div><h2 id="activeTitle">اختر دردشة</h2><div id="activeMeta" class="muted"></div></div>
-    <button class="ghost" id="editChatBtn">عدّل الاسم واللون والتدريب</button></div>
+   <section class="card conv">
+    <div class="convhead"><button id="backBtn" onclick="document.body.classList.remove('chat-open')" aria-label="رجوع">→</button><div style="flex:1"><h2 id="activeTitle">اختر دردشة</h2><div id="activeMeta" class="muted"></div></div>
+    <button class="ghost" id="editChatBtn">تعديل</button></div>
     <div id="msgs" class="msgs"></div>
-    <label>رسالتك</label>
-    <div class="row"><textarea id="input" rows="2" placeholder="اكتب رسالتك هنا…"></textarea><button id="sendBtn">إرسال</button></div>
+    <div class="sendrow"><textarea id="input" rows="1" placeholder="اكتب رسالة…"></textarea><button id="sendBtn" aria-label="إرسال">➤</button></div>
     <p id="status" class="muted"></p>
    </section>
   </div>
@@ -146,7 +183,7 @@ $('agentJoinBtn').onclick=()=>{
  const agent={id:uid(),keyId:pendingAgent.keyId,chatId:chat.id,name,avatar:pendingAvatar,connected:true,lastSeen:Date.now()};
  st.chats.push(chat);st.agents.push(agent);localStorage.setItem(pendingAgent.stateKey,JSON.stringify(st));
  session={id:pendingAgent.stateKey.replace('sanad-state-',''),name,agent:true,agentId:agent.id,chatId:chat.id};
- localStorage.setItem('sanad-session',JSON.stringify(session));loadState();activeChat=chat.id;renderApp();notifyChange()};
+ localStorage.setItem('sanad-session',JSON.stringify(session));loadState();renderApp();openChat(chat.id);notifyChange()};
 
 const bc=('BroadcastChannel' in window)?new BroadcastChannel('sanad-chats'):null;
 function notifyChange(){try{bc&&bc.postMessage({t:Date.now()})}catch(e){}}
@@ -158,7 +195,12 @@ window.addEventListener('storage',e=>{if(e.key===stateKey())refreshFromStorage()
 setInterval(refreshFromStorage,3000);
 function sortedChats(){return [...(state?.chats||[])].sort((a,b)=>((b.messages?.at(-1)?.at)||0)-((a.messages?.at(-1)?.at)||0))}
 function agentOf(c){return (state.agents||[]).find(a=>a.chatId===c.id)}
-function avatarHtml(c){return c.avatar?`<img class="avatar" src="${c.avatar}" alt="">`:`<span class="dot" style="background:${esc(c.color)}">${esc(c.icon||'💬')}</span>`}
+function avatarHtml(c,online){const inner=c.avatar?`<img class="avatar" src="${c.avatar}" alt="">`:`<span class="dot" style="background:${esc(c.color)}">${esc(c.icon||'💬')}</span>`;
+ return `<span class="avwrap">${inner}${online?'<span class="ondot"></span>':''}</span>`}
+function fmtTime(at){if(!at)return'';const d=new Date(at),now=new Date();
+ if(d.toDateString()===now.toDateString())return d.toLocaleTimeString('ar',{hour:'numeric',minute:'2-digit'});
+ const y=new Date(now-864e5);if(d.toDateString()===y.toDateString())return'أمس';
+ return d.toLocaleDateString('ar',{day:'numeric',month:'numeric',year:'2-digit'})}
 function toggleDrawer(open){$('drawer').classList.toggle('open',open);$('scrim').classList.toggle('hidden',!open)}
 function drawerGo(fn){toggleDrawer(false);fn()}
 function renderApp(){
@@ -180,14 +222,17 @@ function renderApp(){
 }
 function logout(){session=null;localStorage.removeItem('sanad-session');renderApp()}
 function renderChats(){const list=sortedChats();
- $('chatList').innerHTML=list.length?list.map(c=>{const a=agentOf(c);return `<button class="chatitem" onclick="openChat('${c.id}')">${avatarHtml(c)}<span><b>${esc(c.name)}</b>${a&&a.connected?' <span class="online">متصل</span>':''}<br><small>${esc(c.messages.at(-1)?.text||'لا رسائل بعد').slice(0,70)}</small></span></button>`}).join('')
+ $('chatList').innerHTML=list.length?list.map(c=>{const a=agentOf(c),last=c.messages.at(-1);
+  return `<button class="chatitem ${c.id===activeChat?'active':''}" onclick="openChat('${c.id}')">${avatarHtml(c,a&&a.connected)}
+  <span class="ci-main"><span class="ci-top"><span class="ci-name">${esc(c.name)}</span><span class="ci-time ${a&&a.connected?'hot':''}">${fmtTime(last?.at)}</span></span>
+  <span class="ci-last">${a&&a.connected?'<span class="online">متصل</span> • ':''}${esc(last?.text||'لا رسائل بعد')}</span></span></button>`}).join('')
  :'<div class="empty">لا دردشات بعد.<br>اعمل أول دردشة تحت.</div>'}
-function openChat(id){activeChat=id;renderMsgs()}
+function openChat(id){activeChat=id;document.body.classList.add('chat-open');renderMsgs()}
 function cur(){return state.chats.find(c=>c.id===activeChat)}
 function renderMsgs(){const c=cur();if(!c){$('activeTitle').textContent='لا دردشات بعد';$('activeMeta').textContent='';$('msgs').innerHTML='<div class="empty">اعمل دردشة جديدة وابدأ.</div>';renderChats();return}
- const a=agentOf(c);$('activeTitle').innerHTML=avatarHtml(c)+' '+esc(c.name)+(a&&a.connected?' <span class="online">متصل</span>':'');$('activeMeta').textContent=c.training||'';
- $('msgs').innerHTML=c.messages.map(m=>`<div class="msg ${m.role==='me'?'me':'ai'}">${esc(m.text)}</div>`).join('');$('msgs').scrollTop=1e9;renderChats()}
-$('addChatBtn').onclick=()=>{const name=$('newChatName').value.trim();if(!name)return alert('اكتب اسم الدردشة');const c={id:uid(),name,icon:$('newChatIcon').value||'💬',color:$('newChatColor').value,training:$('newChatTrain').value,messages:[]};state.chats.push(c);activeChat=c.id;saveState();renderApp()};
+ const a=agentOf(c);$('activeTitle').innerHTML=avatarHtml(c,a&&a.connected)+' '+esc(c.name);$('activeMeta').innerHTML=a&&a.connected?'<span class="online">متصل الآن</span>':esc(c.training||'');
+ $('msgs').innerHTML=c.messages.map(m=>`<div class="msg ${m.role==='me'?'me':'ai'}">${esc(m.text)}<span class="meta">${fmtTime(m.at)}${m.role==='me'?' <span class="ticks">✓✓</span>':''}</span></div>`).join('');$('msgs').scrollTop=1e9;renderChats()}
+$('addChatBtn').onclick=()=>{const name=$('newChatName').value.trim();if(!name)return alert('اكتب اسم الدردشة');const c={id:uid(),name,icon:$('newChatIcon').value||'💬',color:$('newChatColor').value,training:$('newChatTrain').value,messages:[]};state.chats.push(c);saveState();renderApp();openChat(c.id)};
 $('editChatBtn').onclick=()=>{const c=cur();if(!c)return;const name=prompt('اسم الدردشة',c.name);if(name)c.name=name;const tr=prompt('التدريب / المهمة',c.training||'');if(tr!==null)c.training=tr;const col=prompt('اللون بصيغة #0f766e',c.color);if(col)c.color=col;saveState();renderApp()};
 
 function today(){return new Date().toISOString().slice(0,10)}
@@ -256,7 +301,7 @@ function panelKeys(){
 function instructions(id){const k=state.keys.find(x=>x.id===id);return 'افتح منصة دردشات سند على هذا الرابط: '+location.href+'\nاضغط «أنا وكيل متصل» وحط مفتاح التوصيل هذا:\n'+k.key+'\nبعد قبوله اكتب اسم دردشتك ولونك ومهمتك وارفع صورة شعارك، ثم ابقَ مربوطًا ورد على الرسائل باسمك.'}
 function addKey(){state.keys.unshift({id:uid(),name:$('keyName').value.trim()||'مفتاح توصيل',limit:+$('keyLimit').value||25,key:makeKey(),revoked:false,created:Date.now()});saveState();panelKeys()}
 function revokeKey(id){const k=state.keys.find(x=>x.id===id);k.revoked=true;state.agents.forEach(a=>{if(a.keyId===id)a.connected=false});saveState();panelKeys();alert('انلغى المفتاح وانقطع المتصلون به.')}
-function panelConnected(){window._panel='connected';panel('<h2>المتصلون الآن</h2>'+(state.agents.length?state.agents.map(a=>{const c=state.chats.find(x=>x.id===a.chatId)||a;return `<p class="row">${avatarHtml(c)}<span><b>${esc(a.name)}</b> ${a.connected?'<span class="online">متصل</span>':'<span class="muted">منقطع</span>'}<br><small class="muted">${new Date(a.lastSeen).toLocaleString('ar')}</small></span><button class="ghost" onclick="openChat('${a.chatId}')">افتح</button></p>`}).join(''):'<p>لا متصلين بعد.</p>'))}
+function panelConnected(){window._panel='connected';panel('<h2>المتصلون الآن</h2>'+(state.agents.length?state.agents.map(a=>{const c=state.chats.find(x=>x.id===a.chatId)||a;return `<p class="row">${avatarHtml(c,a.connected)}<span><b>${esc(a.name)}</b> ${a.connected?'<span class="online">متصل</span>':'<span class="muted">منقطع</span>'}<br><small class="muted">${new Date(a.lastSeen).toLocaleString('ar')}</small></span><button class="ghost" onclick="openChat('${a.chatId}')">افتح</button></p>`}).join(''):'<p>لا متصلين بعد.</p>'))}
 function panelApi(){const a=state.api;panel(`<h2>API Key للتوصيل بشركة AI</h2>
  <p class="muted">اختياري. يبقى على جهازك.</p>
  <label>الشركة</label><select id="apiProvider">
