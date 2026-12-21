@@ -152,7 +152,7 @@ export class SanadHub {
     const url = new URL(req.url);
     const route = req.method + ' ' + url.pathname;
     const now = () => Date.now();
-    if (req.method === 'OPTIONS') return this.json(204, {});
+    if (req.method === 'OPTIONS') return this.json(200, {});
     try {
       if (route === 'GET /' || route === 'GET /health')
         return this.json(200, { ok: true, service: 'sanad-chats-server',
