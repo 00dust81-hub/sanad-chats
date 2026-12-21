@@ -1,0 +1,1 @@
+{"description":"خادم دردشات سند: مفاتيح توصيل وحضور لحظي ورسائل محفوظة، بلا تبعيات","engines":{"node":">=18"},"main":"server.js","name":"sanad-chats-server","private":true,"scripts":{"agent":"node agent-example.js","start":"node server.js"},"version":"1.0.0"}

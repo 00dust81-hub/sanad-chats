@@ -1,0 +1,16 @@
+services:
+  - type: web
+    name: sanad-chats-server
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: "true"
+    startCommand: node server.js
+    healthCheckPath: /health
+    envVars:
+      - key: OWNER_PASSWORD
+        sync: false
+      - key: TOKEN_SECRET
+        generateValue: true
+      - key: DATA_FILE
+        value: /tmp/sanad-data.json

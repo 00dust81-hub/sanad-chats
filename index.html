@@ -216,6 +216,7 @@ function renderApp(){
  <button class="light" onclick="drawerGo(panelConnected)">المتصلون الآن</button>
  <button class="light" onclick="drawerGo(panelDaily)">حدي اليومي</button>
  <button class="light" onclick="drawerGo(panelApi)">API Key</button>
+ <button class="light" onclick="drawerGo(panelServer)">🌐 وضع الخادم</button>
  <button class="ghost" onclick="logout()">خروج</button>`;
  if(!activeChat||!state.chats.find(c=>c.id===activeChat))activeChat=sortedChats()[0]?.id;
  renderChats();renderMsgs();
@@ -257,7 +258,12 @@ async function aiReply(chat,text){
 $('sendBtn').onclick=async()=>{
  const c=cur(),text=$('input').value.trim();if(!c||!text)return;
  if((state.usage[today()]||0)>=(state.dailyLimit||100))return $('status').textContent='وصلت لحدك اليومي الذي وضعته بنفسك.';
- $('input').value='';c.messages.push({role:session.agent?'ai':'me',text,at:Date.now()});bumpUsage();saveState();renderMsgs();
+ $('input').value='';
+ if(c.server&&serverCfg?.token){bumpUsage();$('status').textContent='أرسل عبر الخادم…';
+  try{await srv('/api/chats/'+c.id+'/messages',{method:'POST',body:JSON.stringify({text})});$('status').textContent='وصلت للوكيل عبر الخادم.'}
+  catch(e){$('status').textContent='فشل الإرسال: '+e.message}
+  return}
+ c.messages.push({role:session.agent?'ai':'me',text,at:Date.now()});bumpUsage();saveState();renderMsgs();
  if(session.agent){const a=(state.agents||[]).find(x=>x.id===session.agentId);if(a){a.connected=true;a.lastSeen=Date.now()}saveState();notifyChange();$('status').textContent='متصل. أُرسل ردك.';return}
  if(isVideo(text)){
   const task={id:uid(),title:text.slice(0,90),status:'جديدة',created:Date.now(),prompt:'فيديو عمودي 9:16، أسلوب احترافي، نص عربي مشكّل بلا أخطاء، صوت واضح متزامن مع الشفاه. الطلب: '+text};
@@ -288,7 +294,7 @@ async function distribute(id){const t=state.teams.find(x=>x.id===id),job=$('job-
  for(const mid of t.members){const c=state.chats.find(x=>x.id===mid);if(!c)continue;let r;try{r=await aiReply(c,'ضمن فريق '+t.name+'، نفّذ الجزء الخاص بتخصصك من هذا المشروع: '+job)}catch(e){r='خطأ: '+e.message}html+=`<div class="msg ai"><b>${esc(c.name)}:</b>\n${esc(r)}</div>`;c.messages.push({role:'me',text:'[فريق '+t.name+'] '+job,at:Date.now()},{role:'ai',text:r,at:Date.now()})}
  saveState();out.innerHTML=html;renderChats()}
 function makeKey(){const a=new Uint8Array(18);crypto.getRandomValues(a);return 'sanad-'+[...a].map(x=>x.toString(16).padStart(2,'0')).join('')}
-function panelKeys(){
+function panelKeys(){if(serverCfg?.token)return panelKeysServer();
  panel(`<h2>🔌 مفاتيح التوصيل</h2><p class="muted">مفتاح واحد يوصل أكثر من 20.</p>
  <label>اسم المفتاح</label><input id="keyName" placeholder="مثال: فريق الوكلاء">
  <label>حد المتصلين</label><input id="keyLimit" type="number" value="25" min="1">
@@ -298,6 +304,21 @@ function panelKeys(){
  <div class="row"><button class="ghost" onclick="copyText(instructions('${k.id}'))">انسخ تعليمات الوكيل</button>
  ${k.revoked?'':`<button class="danger" onclick="revokeKey('${k.id}')">إلغاء المفتاح وقطع الاتصال</button>`}</div></div>`).join(''));
 }
+async function panelKeysServer(){try{const d=await srv('/api/keys');serverKeys=d.keys}catch(e){}
+ panel(`<h2>🔌 مفاتيح التوصيل (على الخادم)</h2><p class="muted">مفتاح واحد يوصل أكثر من 20. المفتاح يظهر مرة واحدة عند صنعه.</p>
+ <label>اسم المفتاح</label><input id="keyName" placeholder="مثال: فريق الوكلاء">
+ <label>حد المتصلين</label><input id="keyLimit" type="number" value="25" min="1">
+ <p><button onclick="addKeyServer()">اصنع مفتاح توصيل</button></p><div id="newKeyBox"></div>`+
+ serverKeys.map(k=>`<div class="card"><b>${esc(k.name)}</b> <span class="badge">${k.revoked?'ملغي':'شغال'}</span>
+ <p class="muted">المتصلون به الآن: ${k.connectedCount} / ${k.limit}</p>
+ ${k.revoked?'':`<button class="danger" onclick="revokeKeyServer('${k.id}')">إلغاء المفتاح وقطع الاتصال</button>`}</div>`).join(''))}
+async function addKeyServer(){try{const d=await srv('/api/keys',{method:'POST',body:JSON.stringify({name:$('keyName').value.trim()||'مفتاح توصيل',limit:+$('keyLimit').value||25})});
+ const instr='اتصل بمنصة دردشات سند عبر API الخادم:\nالخادم: '+serverCfg.url+'\nمفتاح التوصيل: '+d.connectionKey+'\nسجّل باسم دردشتك ولونك ومهمتك عبر POST /api/agent/connect ثم ابقَ متصلًا عبر GET /api/agent/events ورد عبر POST /api/agent/message. مثال جاهز: server/agent-example.js في المستودع.';
+ await panelKeysServer();
+ $('newKeyBox').innerHTML='<div class="card"><b>مفتاحك الجديد (انسخه الآن، لن يظهر ثانية):</b><pre>'+esc(d.connectionKey)+'</pre><button class="ghost" id="copyInstrBtn">انسخ تعليمات الوكيل</button></div>';
+ $('copyInstrBtn').onclick=()=>copyText(instr);
+}catch(e){alert('فشل صنع المفتاح: '+e.message)}}
+async function revokeKeyServer(id){try{await srv('/api/keys/'+id,{method:'DELETE'});await syncServer();panelKeysServer();alert('انلغى المفتاح وانقطع المتصلون به فورًا.')}catch(e){alert(e.message)}}
 function instructions(id){const k=state.keys.find(x=>x.id===id);return 'افتح منصة دردشات سند على هذا الرابط: '+location.href+'\nاضغط «أنا وكيل متصل» وحط مفتاح التوصيل هذا:\n'+k.key+'\nبعد قبوله اكتب اسم دردشتك ولونك ومهمتك وارفع صورة شعارك، ثم ابقَ مربوطًا ورد على الرسائل باسمك.'}
 function addKey(){state.keys.unshift({id:uid(),name:$('keyName').value.trim()||'مفتاح توصيل',limit:+$('keyLimit').value||25,key:makeKey(),revoked:false,created:Date.now()});saveState();panelKeys()}
 function revokeKey(id){const k=state.keys.find(x=>x.id===id);k.revoked=true;state.agents.forEach(a=>{if(a.keyId===id)a.connected=false});saveState();panelKeys();alert('انلغى المفتاح وانقطع المتصلون به.')}
@@ -314,7 +335,50 @@ function panelApi(){const a=state.api;panel(`<h2>API Key للتوصيل بشرك
 function saveApi(){state.api.provider=$('apiProvider').value;state.api.model=$('apiModel').value.trim();const k=$('apiKey').value.trim();if(k)state.api.key=k;saveState();panelApi();$('apiMsg').textContent=state.api.key?'تم الربط وحفظ المفتاح محليًا.':'احفظت الشركة والنموذج، وحط المفتاح للربط.'}
 async function testApi(){saveApi();try{$('apiMsg').textContent='أختبر…';const r=await aiReply(cur()||{name:'اختبار',training:''},'رد بكلمة: تمام');$('apiMsg').textContent='الاتصال شغال. الرد: '+r.slice(0,120)}catch(e){$('apiMsg').textContent='فشل الاتصال: '+e.message}}
 
-if(session){loadState();renderApp()}else renderApp();
+// ---------- وضع الخادم (اختياري): عند ضبطه تُستخدم API الخادم بدل التخزين المحلي ----------
+let serverCfg=JSON.parse(localStorage.getItem('sanad-server')||'null'); // {url, token}
+let serverKeys=[], serverES=null;
+async function srv(path,opts={}){const r=await fetch(serverCfg.url+path,{...opts,headers:{'Content-Type':'application/json',...(serverCfg.token?{'Authorization':'Bearer '+serverCfg.token}:{})}});
+ const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||('HTTP '+r.status));return d}
+function applyServerState(d){
+ serverKeys=d.keys||[];
+ state.agents=(d.agents||[]).map(a=>({...a,connected:!!a.connected}));
+ const localChats=state.chats.filter(c=>!c.server);
+ const srvChats=(d.chats||[]).map(c=>({id:c.id,name:c.name,icon:c.icon||'🤖',color:c.color||'#2563eb',training:c.training||'',avatar:c.avatar||'',agent:true,server:true,
+  messages:(c.messages||[]).map(m=>({id:m.id,role:m.role==='owner'?'me':'ai',text:m.text,at:m.at}))}));
+ state.chats=[...srvChats,...localChats];saveState();renderChats();renderMsgs();
+ if(window._panel==='connected'&&!$('panel').classList.contains('hidden'))panelConnected();
+}
+async function syncServer(){if(!serverCfg?.token)return;applyServerState(await srv('/api/state'))}
+function listenServer(){if(serverES)serverES.close();if(!serverCfg?.token)return;
+ serverES=new EventSource(serverCfg.url+'/api/events?token='+encodeURIComponent(serverCfg.token));
+ const onMsg=e=>{try{const d=JSON.parse(e.data),m=d.message;if(!m)return;
+  const c=state.chats.find(x=>x.id===m.chatId);if(!c){syncServer().catch(()=>{});return}
+  if(!c.messages.some(x=>x.id===m.id))c.messages.push({id:m.id,role:m.role==='owner'?'me':'ai',text:m.text,at:m.at});
+  saveState();renderChats();if(activeChat===c.id)renderMsgs()}catch(_){}};
+ const onPresence=e=>{try{const a=JSON.parse(e.data).agent;const i=state.agents.findIndex(x=>x.id===a.id);
+  if(i>=0)state.agents[i]={...state.agents[i],...a};else{syncServer().catch(()=>{});return}
+  saveState();renderChats();renderMsgs();
+  if(window._panel==='connected'&&!$('panel').classList.contains('hidden'))panelConnected()}catch(_){}};
+ serverES.addEventListener('message',onMsg);serverES.addEventListener('presence',onPresence)}
+function panelServer(){panel(`<h2>🌐 وضع الخادم</h2>
+ <p class="muted">${serverCfg?.token?'الحالة: مربوط بالخادم '+esc(serverCfg.url):'غير مربوط. بدون خادم تعمل المنصة محليًا على هذا الجهاز فقط.'}</p>
+ <label>رابط الخادم</label><input id="srvUrl" dir="ltr" placeholder="https://sanad-chats-server.onrender.com" value="${esc(serverCfg?.url||'')}">
+ <label>كلمة سر المالك</label><input id="srvPass" type="password" dir="ltr">
+ <p class="row"><button onclick="connectServer()">اربط بالخادم</button>
+ ${serverCfg?.token?'<button class="danger" onclick="disconnectServer()">افصل الخادم</button>':''}</p>
+ <p id="srvMsg" class="muted"></p>`)}
+async function connectServer(){const url=$('srvUrl').value.trim().replace(/\/$/,'');
+ try{$('srvMsg').textContent='أربط…';
+  const r=await fetch(url+'/api/owner/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('srvPass').value})});
+  const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||('HTTP '+r.status));
+  serverCfg={url,token:d.token};localStorage.setItem('sanad-server',JSON.stringify(serverCfg));
+  await syncServer();listenServer();panelServer();$('srvMsg').textContent='تم الربط. مفاتيح التوصيل والمتصلون والرسائل صارت على الخادم.';
+ }catch(e){$('srvMsg').textContent='فشل الربط: '+e.message}}
+function disconnectServer(){serverCfg=null;localStorage.removeItem('sanad-server');if(serverES)serverES.close();
+ state.chats=state.chats.filter(c=>!c.server);state.agents=[];saveState();renderApp();panelServer()}
+
+if(session){loadState();renderApp();if(serverCfg?.token){syncServer().then(listenServer).catch(()=>{})}}else renderApp();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
