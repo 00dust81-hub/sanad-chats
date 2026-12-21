@@ -57,6 +57,10 @@ dialog{border:0;border-radius:18px;max-width:560px;width:calc(100% - 28px);paddi
 #drawer button:hover{background:#ffffff26}
 #scrim{position:fixed;inset:0;background:#0b141a99;z-index:49;backdrop-filter:blur(2px)}
 .empty{text-align:center;color:#667781;padding:30px 8px}
+.tabs{display:flex;gap:8px;margin:4px 0 12px}.tabs button{flex:1;background:#e7f6f2;color:#075e54}.tabs button.active{background:#008069;color:#fff}
+.connitem{display:flex;gap:12px;align-items:center;padding:12px 10px;border-bottom:1px solid #f0f2f5}.connitem .ci-main{flex:1}
+#ownerGate{max-width:460px;margin:8px auto;text-align:center}#ownerGate input{text-align:center;font-size:18px}
+.linkbtn{background:transparent;color:#667781;box-shadow:none;text-decoration:underline}
 #backBtn{display:none}
 #auth{border-radius:18px;box-shadow:0 6px 30px #0002}
 #panel{border-radius:18px;margin-top:14px;box-shadow:0 6px 30px #0002}
@@ -84,6 +88,16 @@ dialog{border:0;border-radius:18px;max-width:560px;width:calc(100% - 28px);paddi
 <nav id="drawer" aria-label="القائمة"></nav>
 <main class="wrap">
  <section id="auth" class="card">
+  <div id="ownerGate">
+   <h2>دردشات سند | Sanad</h2>
+   <p class="muted">حط كلمة سر المالك مرة واحدة، وبعدها تفتح المنصة على الخادم مباشرة.</p>
+   <label>كلمة سر المالك</label>
+   <input id="ownerPass" type="password" dir="ltr" autocomplete="current-password" placeholder="••••••••">
+   <p><button id="ownerLoginBtn" style="width:100%">دخول</button></p>
+   <p id="ownerMsg" class="muted"></p>
+   <button class="linkbtn" id="localModeBtn">استخدم محليًا بدون خادم</button>
+  </div>
+  <div id="localAuth" class="hidden">
   <h2>أهلًا بك</h2>
   
   <div class="row">
@@ -115,18 +129,26 @@ dialog{border:0;border-radius:18px;max-width:560px;width:calc(100% - 28px);paddi
     <p><button id="agentJoinBtn">ادخل واعمل دردشتي</button></p>
    </div></div>
   <p id="authMsg" class="muted"></p>
+  </div>
  </section>
 
  <section id="app" class="hidden">
   <div class="grid">
    <aside class="card">
-    <h2>المحادثات السابقة</h2><div id="chatList"></div>
+    <div class="tabs" role="tablist">
+     <button id="tabChats" class="active" onclick="showListTab('chats')">الدردشات</button>
+     <button id="tabConnected" onclick="showListTab('connected')">المتصلون <span id="connCount"></span></button>
+    </div>
+    <div id="chatList"></div>
+    <div id="connectedList" class="hidden"></div>
+    <div id="newChatBox">
     <hr><h3>دردشة جديدة</h3>
     <label>الاسم</label><input id="newChatName" placeholder="مثال: GitHub">
     <label>التدريب / المهمة</label><textarea id="newChatTrain" rows="3"></textarea>
     <label>اللون</label><input id="newChatColor" type="color" value="#0f766e">
     <label>الأيقونة</label><input id="newChatIcon" value="💬" maxlength="4">
     <p><button id="addChatBtn">اعمل الدردشة</button></p>
+    </div>
    </aside>
    <section class="card conv">
     <div class="convhead"><button id="backBtn" onclick="document.body.classList.remove('chat-open')" aria-label="رجوع">→</button><div style="flex:1"><h2 id="activeTitle">اختر دردشة</h2><div id="activeMeta" class="muted"></div></div>
@@ -147,7 +169,8 @@ const $=id=>document.getElementById(id), esc=s=>String(s??'').replace(/[&<>"']/g
 const uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random();
 let session=JSON.parse(localStorage.getItem('sanad-session')||'null');
 let accounts=JSON.parse(localStorage.getItem('sanad-accounts')||'{}');
-let state=null, activeChat=null, pendingAgent=null;
+let state=null, activeChat=null, pendingAgent=null, listTab='chats';
+const DEFAULT_SERVER='https://sanad-chats.00dust81.workers.dev';
 function defaultState(){return{chats:[],teams:[],tasks:[],keys:[],agents:[],dailyLimit:100,usage:{},api:{provider:'gemini',model:'gemini-2.0-flash',key:''}}}
 function stateKey(){return 'sanad-state-'+(session?.id||'guest')}
 function loadState(){state=JSON.parse(localStorage.getItem(stateKey())||'null')||defaultState();
@@ -187,7 +210,7 @@ $('agentJoinBtn').onclick=()=>{
 
 const bc=('BroadcastChannel' in window)?new BroadcastChannel('sanad-chats'):null;
 function notifyChange(){try{bc&&bc.postMessage({t:Date.now()})}catch(e){}}
-function refreshFromStorage(){if(!session)return;const raw=localStorage.getItem(stateKey());if(!raw)return;
+function refreshFromStorage(){if(!session||serverCfg?.token)return;const raw=localStorage.getItem(stateKey());if(!raw)return;
  const keep=activeChat;state=JSON.parse(raw);activeChat=state.chats.find(c=>c.id===keep)?keep:sortedChats()[0]?.id;
  renderChats();renderMsgs();if(!$('panel').classList.contains('hidden')&&window._panel==='connected')panelConnected()}
 if(bc)bc.onmessage=refreshFromStorage;
@@ -213,25 +236,39 @@ function renderApp(){
  <button class="light" onclick="drawerGo(panelTeams)">الفرق</button>
  <button class="light" onclick="drawerGo(panelTasks)">مهام الإنتاج</button>
  <button class="light" onclick="drawerGo(panelKeys)">🔌 مفاتيح التوصيل</button>
- <button class="light" onclick="drawerGo(panelConnected)">المتصلون الآن</button>
+ <button class="light" onclick="drawerGo(()=>showListTab('connected'))">المتصلون</button>
  <button class="light" onclick="drawerGo(panelDaily)">حدي اليومي</button>
  <button class="light" onclick="drawerGo(panelApi)">API Key</button>
  <button class="light" onclick="drawerGo(panelServer)">🌐 وضع الخادم</button>
  <button class="ghost" onclick="logout()">خروج</button>`;
  if(!activeChat||!state.chats.find(c=>c.id===activeChat))activeChat=sortedChats()[0]?.id;
- renderChats();renderMsgs();
+ showListTab(listTab);renderChats();renderConnected();renderMsgs();
 }
-function logout(){session=null;localStorage.removeItem('sanad-session');renderApp()}
+function logout(){session=null;localStorage.removeItem('sanad-session');localStorage.removeItem('sanad-local-mode');
+ if(serverES)serverES.close();serverCfg={url:DEFAULT_SERVER};localStorage.setItem('sanad-server',JSON.stringify(serverCfg));renderApp();showOwnerGate()}
+function showListTab(tab){listTab=tab;$('tabChats')?.classList.toggle('active',tab==='chats');$('tabConnected')?.classList.toggle('active',tab==='connected');
+ $('chatList')?.classList.toggle('hidden',tab!=='chats');$('connectedList')?.classList.toggle('hidden',tab!=='connected');
+ $('newChatBox')?.classList.toggle('hidden',tab!=='chats');if(tab==='connected')renderConnected()}
+function connectedHtml(){const agents=[...(state?.agents||[])].sort((a,b)=>(b.connected-a.connected)||((b.lastSeen||0)-(a.lastSeen||0)));
+ if(!serverCfg?.token)return '<div class="empty">اربط الخادم أولًا لتشوف المتصلين.</div>';
+ if(!agents.length)return '<div class="empty">لا وكلاء مربوطين بعد.</div>';
+ return agents.map(a=>{const c=state.chats.find(x=>x.id===a.chatId)||a;
+  return `<div class="connitem">${avatarHtml(c,a.connected)}<span class="ci-main"><span class="ci-name">${esc(a.name)}</span><br>
+  ${a.connected?'<span class="online">● متصل</span>':'<span class="muted">○ غير متصل</span>'}
+  <br><small class="muted">آخر نشاط: ${a.lastSeen?new Date(a.lastSeen).toLocaleString('ar'):'—'}</small></span>
+  <button class="ghost" onclick="openChat('${a.chatId}')">افتح</button></div>`}).join('')}
+function renderConnected(){const el=$('connectedList');if(!el||!state)return;el.innerHTML=connectedHtml();
+ const n=(state.agents||[]).filter(a=>a.connected).length;$('connCount').textContent=n?'('+n+')':''}
 function renderChats(){const list=sortedChats();
  $('chatList').innerHTML=list.length?list.map(c=>{const a=agentOf(c),last=c.messages.at(-1);
   return `<button class="chatitem ${c.id===activeChat?'active':''}" onclick="openChat('${c.id}')">${avatarHtml(c,a&&a.connected)}
   <span class="ci-main"><span class="ci-top"><span class="ci-name">${esc(c.name)}</span><span class="ci-time ${a&&a.connected?'hot':''}">${fmtTime(last?.at)}</span></span>
   <span class="ci-last">${a&&a.connected?'<span class="online">متصل</span> • ':''}${esc(last?.text||'لا رسائل بعد')}</span></span></button>`}).join('')
- :'<div class="empty">لا دردشات بعد.<br>اعمل أول دردشة تحت.</div>'}
+ :'<div class="empty">'+(serverCfg?.token?'لا دردشات مربوطة بعد.':'لا دردشات بعد.<br>اعمل أول دردشة تحت.')+'</div>'}
 function openChat(id){activeChat=id;document.body.classList.add('chat-open');renderMsgs()}
 function cur(){return state.chats.find(c=>c.id===activeChat)}
 function renderMsgs(){const c=cur();if(!c){$('activeTitle').textContent='لا دردشات بعد';$('activeMeta').textContent='';$('msgs').innerHTML='<div class="empty">اعمل دردشة جديدة وابدأ.</div>';renderChats();return}
- const a=agentOf(c);$('activeTitle').innerHTML=avatarHtml(c,a&&a.connected)+' '+esc(c.name);$('activeMeta').innerHTML=a&&a.connected?'<span class="online">متصل الآن</span>':esc(c.training||'');
+ const a=agentOf(c);$('activeTitle').innerHTML=avatarHtml(c,a&&a.connected)+' '+esc(c.name);$('activeMeta').innerHTML=a?(a.connected?'<span class="online">متصل الآن</span>':'<span class="muted">غير متصل • آخر نشاط '+(a.lastSeen?new Date(a.lastSeen).toLocaleString('ar'):'—')+'</span>'):esc(c.training||'');
  $('msgs').innerHTML=c.messages.map(m=>`<div class="msg ${m.role==='me'?'me':'ai'}">${esc(m.text)}<span class="meta">${fmtTime(m.at)}${m.role==='me'?' <span class="ticks">✓✓</span>':''}</span></div>`).join('');$('msgs').scrollTop=1e9;renderChats()}
 $('addChatBtn').onclick=()=>{const name=$('newChatName').value.trim();if(!name)return alert('اكتب اسم الدردشة');const c={id:uid(),name,icon:$('newChatIcon').value||'💬',color:$('newChatColor').value,training:$('newChatTrain').value,messages:[]};state.chats.push(c);saveState();renderApp();openChat(c.id)};
 $('editChatBtn').onclick=()=>{const c=cur();if(!c)return;const name=prompt('اسم الدردشة',c.name);if(name)c.name=name;const tr=prompt('التدريب / المهمة',c.training||'');if(tr!==null)c.training=tr;const col=prompt('اللون بصيغة #0f766e',c.color);if(col)c.color=col;saveState();renderApp()};
@@ -322,7 +359,7 @@ async function revokeKeyServer(id){try{await srv('/api/keys/'+id,{method:'DELETE
 function instructions(id){const k=state.keys.find(x=>x.id===id);return 'افتح منصة دردشات سند على هذا الرابط: '+location.href+'\nاضغط «أنا وكيل متصل» وحط مفتاح التوصيل هذا:\n'+k.key+'\nبعد قبوله اكتب اسم دردشتك ولونك ومهمتك وارفع صورة شعارك، ثم ابقَ مربوطًا ورد على الرسائل باسمك.'}
 function addKey(){state.keys.unshift({id:uid(),name:$('keyName').value.trim()||'مفتاح توصيل',limit:+$('keyLimit').value||25,key:makeKey(),revoked:false,created:Date.now()});saveState();panelKeys()}
 function revokeKey(id){const k=state.keys.find(x=>x.id===id);k.revoked=true;state.agents.forEach(a=>{if(a.keyId===id)a.connected=false});saveState();panelKeys();alert('انلغى المفتاح وانقطع المتصلون به.')}
-function panelConnected(){window._panel='connected';panel('<h2>المتصلون الآن</h2>'+(state.agents.length?state.agents.map(a=>{const c=state.chats.find(x=>x.id===a.chatId)||a;return `<p class="row">${avatarHtml(c,a.connected)}<span><b>${esc(a.name)}</b> ${a.connected?'<span class="online">متصل</span>':'<span class="muted">منقطع</span>'}<br><small class="muted">${new Date(a.lastSeen).toLocaleString('ar')}</small></span><button class="ghost" onclick="openChat('${a.chatId}')">افتح</button></p>`}).join(''):'<p>لا متصلين بعد.</p>'))}
+function panelConnected(){window._panel='connected';panel('<h2>المتصلون</h2>'+connectedHtml())}
 function panelApi(){const a=state.api;panel(`<h2>API Key للتوصيل بشركة AI</h2>
  <p class="muted">اختياري. يبقى على جهازك.</p>
  <label>الشركة</label><select id="apiProvider">
@@ -335,8 +372,9 @@ function panelApi(){const a=state.api;panel(`<h2>API Key للتوصيل بشرك
 function saveApi(){state.api.provider=$('apiProvider').value;state.api.model=$('apiModel').value.trim();const k=$('apiKey').value.trim();if(k)state.api.key=k;saveState();panelApi();$('apiMsg').textContent=state.api.key?'تم الربط وحفظ المفتاح محليًا.':'احفظت الشركة والنموذج، وحط المفتاح للربط.'}
 async function testApi(){saveApi();try{$('apiMsg').textContent='أختبر…';const r=await aiReply(cur()||{name:'اختبار',training:''},'رد بكلمة: تمام');$('apiMsg').textContent='الاتصال شغال. الرد: '+r.slice(0,120)}catch(e){$('apiMsg').textContent='فشل الاتصال: '+e.message}}
 
-// ---------- وضع الخادم (اختياري): عند ضبطه تُستخدم API الخادم بدل التخزين المحلي ----------
-let serverCfg=JSON.parse(localStorage.getItem('sanad-server')||'null'); // {url, token}
+// ---------- الخادم هو الوضع الافتراضي: الوكلاء والدردشات من قاعدة بياناته ----------
+let serverCfg=JSON.parse(localStorage.getItem('sanad-server')||'null')||{url:DEFAULT_SERVER};
+if(!serverCfg.url)serverCfg.url=DEFAULT_SERVER; // {url, token, password} وكلمة السر تبقى على هذا الجهاز فقط
 let serverKeys=[], serverES=null;
 async function srv(path,opts={}){const r=await fetch(serverCfg.url+path,{...opts,headers:{'Content-Type':'application/json',...(serverCfg.token?{'Authorization':'Bearer '+serverCfg.token}:{})}});
  const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||('HTTP '+r.status));return d}
@@ -346,7 +384,7 @@ function applyServerState(d){
  const localChats=state.chats.filter(c=>!c.server);
  const srvChats=(d.chats||[]).map(c=>({id:c.id,name:c.name,icon:c.icon||'🤖',color:c.color||'#2563eb',training:c.training||'',avatar:c.avatar||'',agent:true,server:true,
   messages:(c.messages||[]).map(m=>({id:m.id,role:m.role==='owner'?'me':'ai',text:m.text,at:m.at}))}));
- state.chats=[...srvChats,...localChats];saveState();renderChats();renderMsgs();
+ state.chats=[...srvChats,...localChats];saveState();renderChats();renderConnected();renderMsgs();
  if(window._panel==='connected'&&!$('panel').classList.contains('hidden'))panelConnected();
 }
 async function syncServer(){if(!serverCfg?.token)return;applyServerState(await srv('/api/state'))}
@@ -355,30 +393,58 @@ function listenServer(){if(serverES)serverES.close();if(!serverCfg?.token)return
  const onMsg=e=>{try{const d=JSON.parse(e.data),m=d.message;if(!m)return;
   const c=state.chats.find(x=>x.id===m.chatId);if(!c){syncServer().catch(()=>{});return}
   if(!c.messages.some(x=>x.id===m.id))c.messages.push({id:m.id,role:m.role==='owner'?'me':'ai',text:m.text,at:m.at});
-  saveState();renderChats();if(activeChat===c.id)renderMsgs()}catch(_){}};
+  saveState();renderChats();renderConnected();if(activeChat===c.id)renderMsgs()}catch(_){}};
  const onPresence=e=>{try{const a=JSON.parse(e.data).agent;const i=state.agents.findIndex(x=>x.id===a.id);
   if(i>=0)state.agents[i]={...state.agents[i],...a};else{syncServer().catch(()=>{});return}
-  saveState();renderChats();renderMsgs();
+  saveState();renderChats();renderConnected();renderMsgs();
   if(window._panel==='connected'&&!$('panel').classList.contains('hidden'))panelConnected()}catch(_){}};
  serverES.addEventListener('message',onMsg);serverES.addEventListener('presence',onPresence)}
-function panelServer(){panel(`<h2>🌐 وضع الخادم</h2>
- <p class="muted">${serverCfg?.token?'الحالة: مربوط بالخادم '+esc(serverCfg.url):'غير مربوط. بدون خادم تعمل المنصة محليًا على هذا الجهاز فقط.'}</p>
- <label>رابط الخادم</label><input id="srvUrl" dir="ltr" placeholder="https://sanad-chats-server.onrender.com" value="${esc(serverCfg?.url||'')}">
- <label>كلمة سر المالك</label><input id="srvPass" type="password" dir="ltr">
+function panelServer(){panel(`<h2>🌐 الخادم</h2>
+ <p class="muted">${serverCfg?.token?'الحالة: مربوط ✓':'غير مربوط بعد.'}</p>
+ <label>رابط الخادم</label><input id="srvUrl" dir="ltr" value="${esc(serverCfg?.url||DEFAULT_SERVER)}">
+ <label>كلمة سر المالك</label><input id="srvPass" type="password" dir="ltr" placeholder="${serverCfg?.password?'محفوظة على هذا الجهاز':'حطها مرة واحدة'}">
  <p class="row"><button onclick="connectServer()">اربط بالخادم</button>
  ${serverCfg?.token?'<button class="danger" onclick="disconnectServer()">افصل الخادم</button>':''}</p>
  <p id="srvMsg" class="muted"></p>`)}
-async function connectServer(){const url=$('srvUrl').value.trim().replace(/\/$/,'');
- try{$('srvMsg').textContent='أربط…';
-  const r=await fetch(url+'/api/owner/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('srvPass').value})});
-  const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||('HTTP '+r.status));
-  serverCfg={url,token:d.token};localStorage.setItem('sanad-server',JSON.stringify(serverCfg));
-  await syncServer();listenServer();panelServer();$('srvMsg').textContent='تم الربط. مفاتيح التوصيل والمتصلون والرسائل صارت على الخادم.';
- }catch(e){$('srvMsg').textContent='فشل الربط: '+e.message}}
-function disconnectServer(){serverCfg=null;localStorage.removeItem('sanad-server');if(serverES)serverES.close();
- state.chats=state.chats.filter(c=>!c.server);state.agents=[];saveState();renderApp();panelServer()}
-
-if(session){loadState();renderApp();if(serverCfg?.token){syncServer().then(listenServer).catch(()=>{})}}else renderApp();
+async function loginToServer(password,url=serverCfg.url||DEFAULT_SERVER){
+ const r=await fetch(url+'/api/owner/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password})});
+ const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||('HTTP '+r.status));
+ serverCfg={url,token:d.token,password};localStorage.setItem('sanad-server',JSON.stringify(serverCfg));
+ localStorage.removeItem('sanad-local-mode');
+ if(!session){session={id:'owner',name:'أحمد'};localStorage.setItem('sanad-session',JSON.stringify(session));loadState()}
+ await syncServer();listenServer();renderApp()}
+async function connectServer(){const url=$('srvUrl').value.trim().replace(/\/$/,'')||DEFAULT_SERVER;
+ const password=$('srvPass').value||serverCfg.password||'';
+ try{$('srvMsg').textContent='أربط…';await loginToServer(password,url);panelServer();$('srvMsg').textContent='تم الربط ✓'}
+ catch(e){$('srvMsg').textContent='فشل الربط: '+e.message}}
+function disconnectServer(){if(serverES)serverES.close();serverCfg={url:DEFAULT_SERVER};
+ localStorage.setItem('sanad-server',JSON.stringify(serverCfg));
+ state.chats=state.chats.filter(c=>!c.server);state.agents=[];saveState();renderApp();showOwnerGate()}
+function showOwnerGate(){$('auth').classList.remove('hidden');$('app').classList.add('hidden');
+ $('ownerGate').classList.remove('hidden');$('localAuth').classList.add('hidden');$('topbar').innerHTML=''}
+$('ownerLoginBtn').onclick=async()=>{const pw=$('ownerPass').value;
+ if(!pw)return $('ownerMsg').textContent='حط كلمة سر المالك.';
+ $('ownerLoginBtn').disabled=true;$('ownerMsg').textContent='أدخل…';
+ try{await loginToServer(pw,serverCfg.url||DEFAULT_SERVER);$('ownerPass').value=''}
+ catch(e){$('ownerMsg').textContent='ما زبط الدخول: '+e.message}
+ $('ownerLoginBtn').disabled=false};
+$('ownerPass').addEventListener('keydown',e=>{if(e.key==='Enter')$('ownerLoginBtn').click()});
+$('localModeBtn').onclick=()=>{localStorage.setItem('sanad-local-mode','1');
+ $('ownerGate').classList.add('hidden');$('localAuth').classList.remove('hidden');
+ if(session){loadState();renderApp()}};
+async function boot(){
+ if(serverCfg.token||serverCfg.password){
+  if(!session){session={id:'owner',name:'أحمد'};localStorage.setItem('sanad-session',JSON.stringify(session))}
+  loadState();renderApp();
+  try{await syncServer();listenServer()}
+  catch(e){if(serverCfg.password){try{await loginToServer(serverCfg.password,serverCfg.url)}catch(_){showOwnerGate()}}
+   else showOwnerGate()}
+ }else if(localStorage.getItem('sanad-local-mode')){
+  $('ownerGate').classList.add('hidden');$('localAuth').classList.remove('hidden');
+  if(session)loadState();renderApp();
+ }else showOwnerGate();
+}
+boot();
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
 </body>
