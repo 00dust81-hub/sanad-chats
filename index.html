@@ -24,7 +24,13 @@ label{display:block;margin:10px 0 5px;font-weight:600}
 .msg{max-width:85%;padding:10px 12px;border-radius:14px;margin:8px 0;white-space:pre-wrap;line-height:1.7}
 .me{background:#d9f2ec;margin-right:auto}.ai{background:#fff;border:1px solid #e2e8e5;margin-left:auto}
 .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}.row button{flex:0 0 auto}
-.hidden{display:none!important}.muted{color:#66736e;font-size:14px}.badge{display:inline-block;background:#e6f4f1;color:#0b4f4a;border-radius:999px;padding:3px 9px;font-size:13px}
+.hidden{display:none!important}
+.avatar{width:38px;height:38px;border-radius:50%;object-fit:cover;flex:0 0 auto}
+.online{color:#067647;font-weight:700;font-size:13px}.online::before{content:'● ';color:#12b76a}
+#drawer{position:fixed;top:0;right:0;height:100dvh;width:min(320px,88vw);background:#fff;z-index:50;box-shadow:-4px 0 24px #0003;padding:18px;transform:translateX(105%);transition:transform .25s;overflow:auto}
+#drawer.open{transform:none}#drawer button{display:block;width:100%;text-align:right;margin:8px 0}
+#scrim{position:fixed;inset:0;background:#0007;z-index:49}
+.empty{text-align:center;color:#66736e;padding:28px 8px}.muted{color:#66736e;font-size:14px}.badge{display:inline-block;background:#e6f4f1;color:#0b4f4a;border-radius:999px;padding:3px 9px;font-size:13px}
 pre{white-space:pre-wrap;background:#f1f5f4;padding:12px;border-radius:12px;direction:ltr;text-align:left}
 dialog{border:0;border-radius:18px;max-width:560px;width:calc(100% - 28px);padding:20px}
 @media(max-width:760px){.grid{grid-template-columns:1fr}.msgs{height:46vh}}
@@ -32,14 +38,16 @@ dialog{border:0;border-radius:18px;max-width:560px;width:calc(100% - 28px);paddi
 </head>
 <body>
 <header>
- <div><h1>دردشات سند | Sanad</h1><div class="sub">دردشات متخصصة • فرق • مفاتيح توصيل • مهام إنتاج</div></div>
+ <div><h1>دردشات سند | Sanad</h1></div>
  <div class="row" id="topbar"></div>
 </header>
 
+<div id="scrim" class="hidden" onclick="toggleDrawer(false)"></div>
+<nav id="drawer" aria-label="القائمة"></nav>
 <main class="wrap">
  <section id="auth" class="card">
   <h2>أهلًا بك</h2>
-  <p>ادخل دغري بدون حساب، أو اعمل حسابًا محليًا على هذا الجهاز حتى تنفصل دردشاتك عن غيرك.</p>
+  
   <div class="row">
    <button id="guestBtn">ادخل دغري بدون حساب</button>
    <button class="ghost" onclick="show('loginBox')">تسجيل الدخول</button>
@@ -55,7 +63,7 @@ dialog{border:0;border-radius:18px;max-width:560px;width:calc(100% - 28px);paddi
    <label>كلمة السر</label><input id="regPass" type="password" autocomplete="new-password">
    <p><button id="regBtn">إنشاء الحساب والدخول</button></p></div>
   <div id="agentBox" class="hidden"><h3>دخول وكيل بمفتاح توصيل</h3>
-   <p class="muted">هذا المفتاح تصنعه المنصة، وليس API Key من Gemini أو أي شركة.</p>
+   
    <label>مفتاح التوصيل</label><input id="agentKey" dir="ltr">
    <p><button id="agentKeyBtn">تحقق من المفتاح</button></p>
    <div id="agentProfile" class="hidden">
@@ -64,18 +72,17 @@ dialog{border:0;border-radius:18px;max-width:560px;width:calc(100% - 28px);paddi
     <label>شو لونك؟</label><input id="agentColor" type="color" value="#2563eb">
     <label>الأيقونة</label><input id="agentIcon" value="🤖" maxlength="4">
     <label>شو مهمتك؟</label><textarea id="agentMission" rows="3" placeholder="اكتب تخصصك"></textarea>
+    <label>صورة الشعار</label><input id="agentAvatar" type="file" accept="image/*">
+    <p><img id="agentAvatarPreview" class="avatar hidden" alt="شعار الوكيل"></p>
     <p><button id="agentJoinBtn">ادخل واعمل دردشتي</button></p>
    </div></div>
   <p id="authMsg" class="muted"></p>
-  <hr>
-  <h3>API Key للتوصيل بشركة AI (اختياري)</h3>
-  <p class="muted">بعد الدخول تجد زر API Key فوق. المفتاح يبقى محليًا على جهازك ويظهر مقنّعًا.</p>
  </section>
 
  <section id="app" class="hidden">
   <div class="grid">
    <aside class="card">
-    <h2>دردشاتي</h2><div id="chatList"></div>
+    <h2>المحادثات السابقة</h2><div id="chatList"></div>
     <hr><h3>دردشة جديدة</h3>
     <label>الاسم</label><input id="newChatName" placeholder="مثال: GitHub">
     <label>التدريب / المهمة</label><textarea id="newChatTrain" rows="3"></textarea>
@@ -104,14 +111,12 @@ const uid=()=>crypto.randomUUID?crypto.randomUUID():Date.now()+'-'+Math.random()
 let session=JSON.parse(localStorage.getItem('sanad-session')||'null');
 let accounts=JSON.parse(localStorage.getItem('sanad-accounts')||'{}');
 let state=null, activeChat=null, pendingAgent=null;
-const seedChats=()=>[
- {id:uid(),name:'حلقات الدكتور صلاح',icon:'🎬',color:'#0f766e',training:'اكتب حلقات عمودية نحو 30 ثانية: سؤال يذكر الاسم والبلد، ثم جواب بالفصحى المشكّلة يختم بـ وَاللهُ أَعْلَمُ. لا ترفض الفيديو أو الموشن جرافيك؛ حوّله لمهمة إنتاج وجهّز النص والبرومبت.',messages:[{role:'ai',text:'مرحبًا، أنا سند. اطلب حلقة أو فيديو وسأجهّز النص والبرومبت ومهمة الإنتاج.',at:Date.now()}]},
- {id:uid(),name:'أخبار الذكاء الاصطناعي',icon:'📰',color:'#2563eb',training:'اشرح أخبار الذكاء الاصطناعي ببساطة، وافصل المؤكد عن الشائعة، ولا تخترع أخبارًا أو أسعارًا.',messages:[]},
- {id:uid(),name:'خطة رمضان',icon:'🌙',color:'#9333ea',training:'رتّب خطة حلقة كل يوم في رمضان وتابع ما تم وما تبقى.',messages:[]}
-];
-function defaultState(){return{chats:seedChats(),teams:[],tasks:[],keys:[],agents:[],dailyLimit:100,usage:{},api:{provider:'gemini',model:'gemini-2.0-flash',key:''}}}
+function defaultState(){return{chats:[],teams:[],tasks:[],keys:[],agents:[],dailyLimit:100,usage:{},api:{provider:'gemini',model:'gemini-2.0-flash',key:''}}}
 function stateKey(){return 'sanad-state-'+(session?.id||'guest')}
-function loadState(){state=JSON.parse(localStorage.getItem(stateKey())||'null')||defaultState();saveState()}
+function loadState(){state=JSON.parse(localStorage.getItem(stateKey())||'null')||defaultState();
+ if(!state.v2){const seeds=['حلقات الدكتور صلاح','أخبار الذكاء الاصطناعي','خطة رمضان'];
+  state.chats=(state.chats||[]).filter(c=>!(seeds.includes(c.name)&&!c.agent&&(c.messages||[]).length<=1));state.v2=1}
+ saveState()}
 function saveState(){if(session)localStorage.setItem(stateKey(),JSON.stringify(state))}
 function show(id){['loginBox','registerBox','agentBox'].forEach(x=>$(x).classList.toggle('hidden',x!==id))}
 async function hash(s){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s));return [...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}
@@ -128,35 +133,59 @@ $('agentKeyBtn').onclick=()=>{
    if(used>=(k.limit||25))return $('authMsg').textContent='وصل هذا المفتاح لحد المتصلين.';
    pendingAgent={stateKey:sk,keyId:k.id};$('agentProfile').classList.remove('hidden');$('authMsg').textContent='تم قبول المفتاح. عرّف بنفسك.';return}}
  $('authMsg').textContent='مفتاح التوصيل غير صحيح أو ملغي.'};
+let pendingAvatar='';
+$('agentAvatar').onchange=()=>{const f=$('agentAvatar').files[0];if(!f)return;
+ const img=new Image();img.onload=()=>{const c=document.createElement('canvas');const m=256,r=Math.min(1,m/Math.max(img.width,img.height));
+ c.width=Math.round(img.width*r);c.height=Math.round(img.height*r);c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+ pendingAvatar=c.toDataURL('image/jpeg',.85);$('agentAvatarPreview').src=pendingAvatar;$('agentAvatarPreview').classList.remove('hidden');URL.revokeObjectURL(img.src)};
+ img.src=URL.createObjectURL(f)};
 $('agentJoinBtn').onclick=()=>{
  if(!pendingAgent)return;const st=JSON.parse(localStorage.getItem(pendingAgent.stateKey));
  const name=$('agentChatName').value.trim()||'وكيل متصل';
- const chat={id:uid(),name,icon:$('agentIcon').value||'🤖',color:$('agentColor').value,training:$('agentMission').value,agent:true,messages:[{role:'ai',text:'أنا '+name+'، مربوط بالمنصة وجاهز.',at:Date.now()}]};
- const agent={id:uid(),keyId:pendingAgent.keyId,chatId:chat.id,name,connected:true,lastSeen:Date.now()};
+ const chat={id:uid(),name,icon:$('agentIcon').value||'🤖',color:$('agentColor').value,training:$('agentMission').value,agent:true,avatar:pendingAvatar,messages:[{role:'ai',text:'أنا '+name+'، مربوط بالمنصة وجاهز.',at:Date.now()}]};
+ const agent={id:uid(),keyId:pendingAgent.keyId,chatId:chat.id,name,avatar:pendingAvatar,connected:true,lastSeen:Date.now()};
  st.chats.push(chat);st.agents.push(agent);localStorage.setItem(pendingAgent.stateKey,JSON.stringify(st));
  session={id:pendingAgent.stateKey.replace('sanad-state-',''),name,agent:true,agentId:agent.id,chatId:chat.id};
- localStorage.setItem('sanad-session',JSON.stringify(session));loadState();activeChat=chat.id;renderApp()};
+ localStorage.setItem('sanad-session',JSON.stringify(session));loadState();activeChat=chat.id;renderApp();notifyChange()};
 
+const bc=('BroadcastChannel' in window)?new BroadcastChannel('sanad-chats'):null;
+function notifyChange(){try{bc&&bc.postMessage({t:Date.now()})}catch(e){}}
+function refreshFromStorage(){if(!session)return;const raw=localStorage.getItem(stateKey());if(!raw)return;
+ const keep=activeChat;state=JSON.parse(raw);activeChat=state.chats.find(c=>c.id===keep)?keep:sortedChats()[0]?.id;
+ renderChats();renderMsgs();if(!$('panel').classList.contains('hidden')&&window._panel==='connected')panelConnected()}
+if(bc)bc.onmessage=refreshFromStorage;
+window.addEventListener('storage',e=>{if(e.key===stateKey())refreshFromStorage()});
+setInterval(refreshFromStorage,3000);
+function sortedChats(){return [...(state?.chats||[])].sort((a,b)=>((b.messages?.at(-1)?.at)||0)-((a.messages?.at(-1)?.at)||0))}
+function agentOf(c){return (state.agents||[]).find(a=>a.chatId===c.id)}
+function avatarHtml(c){return c.avatar?`<img class="avatar" src="${c.avatar}" alt="">`:`<span class="dot" style="background:${esc(c.color)}">${esc(c.icon||'💬')}</span>`}
+function toggleDrawer(open){$('drawer').classList.toggle('open',open);$('scrim').classList.toggle('hidden',!open)}
+function drawerGo(fn){toggleDrawer(false);fn()}
 function renderApp(){
  $('auth').classList.toggle('hidden',!!session);$('app').classList.toggle('hidden',!session);
  if(!session){$('topbar').innerHTML='';return}
  $('topbar').innerHTML=`<span class="badge">${esc(session.name)}</span>
- <button class="light" onclick="panelHistory()">المحادثات السابقة</button>
- <button class="light" onclick="panelTeams()">الفرق</button>
- <button class="light" onclick="panelTasks()">مهام الإنتاج</button>
- <button class="light" onclick="panelKeys()">🔌 مفاتيح التوصيل</button>
- <button class="light" onclick="panelConnected()">المتصلون الآن</button>
- <button class="light" onclick="panelDaily()">حدي اليومي</button>
- <button class="light" onclick="panelApi()">API Key</button>
+ <button class="light" onclick="toggleDrawer(true)">☰ القائمة</button>`;
+ $('drawer').innerHTML=`<div class="row"><h2>القائمة</h2><button class="ghost" onclick="toggleDrawer(false)">✕</button></div>
+ <button class="light" onclick="drawerGo(panelHistory)">المحادثات السابقة</button>
+ <button class="light" onclick="drawerGo(panelTeams)">الفرق</button>
+ <button class="light" onclick="drawerGo(panelTasks)">مهام الإنتاج</button>
+ <button class="light" onclick="drawerGo(panelKeys)">🔌 مفاتيح التوصيل</button>
+ <button class="light" onclick="drawerGo(panelConnected)">المتصلون الآن</button>
+ <button class="light" onclick="drawerGo(panelDaily)">حدي اليومي</button>
+ <button class="light" onclick="drawerGo(panelApi)">API Key</button>
  <button class="ghost" onclick="logout()">خروج</button>`;
- if(!activeChat||!state.chats.find(c=>c.id===activeChat))activeChat=state.chats[0]?.id;
+ if(!activeChat||!state.chats.find(c=>c.id===activeChat))activeChat=sortedChats()[0]?.id;
  renderChats();renderMsgs();
 }
 function logout(){session=null;localStorage.removeItem('sanad-session');renderApp()}
-function renderChats(){$('chatList').innerHTML=state.chats.map(c=>`<button class="chatitem" onclick="openChat('${c.id}')"><span class="dot" style="background:${esc(c.color)}">${esc(c.icon||'💬')}</span><span><b>${esc(c.name)}</b><br><small>${esc(c.messages.at(-1)?.text||'لا رسائل بعد').slice(0,70)}</small></span></button>`).join('')}
+function renderChats(){const list=sortedChats();
+ $('chatList').innerHTML=list.length?list.map(c=>{const a=agentOf(c);return `<button class="chatitem" onclick="openChat('${c.id}')">${avatarHtml(c)}<span><b>${esc(c.name)}</b>${a&&a.connected?' <span class="online">متصل</span>':''}<br><small>${esc(c.messages.at(-1)?.text||'لا رسائل بعد').slice(0,70)}</small></span></button>`}).join('')
+ :'<div class="empty">لا دردشات بعد.<br>اعمل أول دردشة تحت.</div>'}
 function openChat(id){activeChat=id;renderMsgs()}
 function cur(){return state.chats.find(c=>c.id===activeChat)}
-function renderMsgs(){const c=cur();if(!c)return;$('activeTitle').textContent=(c.icon||'')+' '+c.name;$('activeMeta').textContent=c.training||'';
+function renderMsgs(){const c=cur();if(!c){$('activeTitle').textContent='لا دردشات بعد';$('activeMeta').textContent='';$('msgs').innerHTML='<div class="empty">اعمل دردشة جديدة وابدأ.</div>';renderChats();return}
+ const a=agentOf(c);$('activeTitle').innerHTML=avatarHtml(c)+' '+esc(c.name)+(a&&a.connected?' <span class="online">متصل</span>':'');$('activeMeta').textContent=c.training||'';
  $('msgs').innerHTML=c.messages.map(m=>`<div class="msg ${m.role==='me'?'me':'ai'}">${esc(m.text)}</div>`).join('');$('msgs').scrollTop=1e9;renderChats()}
 $('addChatBtn').onclick=()=>{const name=$('newChatName').value.trim();if(!name)return alert('اكتب اسم الدردشة');const c={id:uid(),name,icon:$('newChatIcon').value||'💬',color:$('newChatColor').value,training:$('newChatTrain').value,messages:[]};state.chats.push(c);activeChat=c.id;saveState();renderApp()};
 $('editChatBtn').onclick=()=>{const c=cur();if(!c)return;const name=prompt('اسم الدردشة',c.name);if(name)c.name=name;const tr=prompt('التدريب / المهمة',c.training||'');if(tr!==null)c.training=tr;const col=prompt('اللون بصيغة #0f766e',c.color);if(col)c.color=col;saveState();renderApp()};
@@ -184,7 +213,7 @@ $('sendBtn').onclick=async()=>{
  const c=cur(),text=$('input').value.trim();if(!c||!text)return;
  if((state.usage[today()]||0)>=(state.dailyLimit||100))return $('status').textContent='وصلت لحدك اليومي الذي وضعته بنفسك.';
  $('input').value='';c.messages.push({role:session.agent?'ai':'me',text,at:Date.now()});bumpUsage();saveState();renderMsgs();
- if(session.agent){$('status').textContent='أُرسل ردك باسم الوكيل المتصل.';return}
+ if(session.agent){const a=(state.agents||[]).find(x=>x.id===session.agentId);if(a){a.connected=true;a.lastSeen=Date.now()}saveState();notifyChange();$('status').textContent='متصل. أُرسل ردك.';return}
  if(isVideo(text)){
   const task={id:uid(),title:text.slice(0,90),status:'جديدة',created:Date.now(),prompt:'فيديو عمودي 9:16، أسلوب احترافي، نص عربي مشكّل بلا أخطاء، صوت واضح متزامن مع الشفاه. الطلب: '+text};
   state.tasks.unshift(task);
@@ -200,7 +229,7 @@ $('input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.pre
 
 function panel(html){$('panel').innerHTML=html;$('panel').classList.remove('hidden');$('panel').scrollIntoView({behavior:'smooth'})}
 function panelHistory(){panel('<h2>المحادثات السابقة</h2>'+state.chats.map(c=>`<p><button class="ghost" onclick="openChat('${c.id}')">${esc(c.icon)} ${esc(c.name)}</button> <span class="muted">${c.messages.length} رسالة • آخرها: ${esc(c.messages.at(-1)?.text||'—').slice(0,90)}</span></p>`).join(''))}
-function panelDaily(){const used=state.usage[today()]||0;panel(`<h2>حدي اليومي</h2><p>رسائل اليوم: <b>${used}</b> من <b>${state.dailyLimit}</b></p><label>الحد اليومي</label><input id="limitInput" type="number" min="1" value="${state.dailyLimit}"><p><button onclick="state.dailyLimit=+document.getElementById('limitInput').value||100;saveState();panelDaily()">احفظ الحد</button></p><p class="muted">هذا حد المنصة المحلي الذي تضعه بنفسك، وليس حد Muse أو أي شركة.</p>`)}
+function panelDaily(){const used=state.usage[today()]||0;panel(`<h2>حدي اليومي</h2><p>رسائل اليوم: <b>${used}</b> من <b>${state.dailyLimit}</b></p><label>الحد اليومي</label><input id="limitInput" type="number" min="1" value="${state.dailyLimit}"><p><button onclick="state.dailyLimit=+document.getElementById('limitInput').value||100;saveState();panelDaily()">احفظ الحد</button></p>`)}
 function panelTasks(){panel('<h2>مهام الإنتاج</h2>'+(state.tasks.length?state.tasks.map(t=>`<div class="card"><b>${esc(t.title)}</b> <span class="badge">${esc(t.status)}</span><pre>${esc(t.prompt)}</pre><button class="ghost" onclick="copyText(\`${esc(t.prompt).replace(/`/g,'')}\`)">انسخ البرومبت</button></div>`).join(''):'<p>لا مهام بعد. اطلب فيديو أو موشن جرافيك في أي دردشة.</p>'))}
 function copyText(t){navigator.clipboard.writeText(t);alert('اننسخ')}
 function panelTeams(){
@@ -215,7 +244,7 @@ async function distribute(id){const t=state.teams.find(x=>x.id===id),job=$('job-
  saveState();out.innerHTML=html;renderChats()}
 function makeKey(){const a=new Uint8Array(18);crypto.getRandomValues(a);return 'sanad-'+[...a].map(x=>x.toString(16).padStart(2,'0')).join('')}
 function panelKeys(){
- panel(`<h2>🔌 مفاتيح التوصيل</h2><p>مفتاح تصنعه المنصة وتعطيه للوكيل. مفتاح واحد يوصل أكثر من 20 عادي.</p>
+ panel(`<h2>🔌 مفاتيح التوصيل</h2><p class="muted">مفتاح واحد يوصل أكثر من 20.</p>
  <label>اسم المفتاح</label><input id="keyName" placeholder="مثال: فريق الوكلاء">
  <label>حد المتصلين</label><input id="keyLimit" type="number" value="25" min="1">
  <p><button onclick="addKey()">اصنع مفتاح توصيل</button></p>`+
@@ -224,12 +253,12 @@ function panelKeys(){
  <div class="row"><button class="ghost" onclick="copyText(instructions('${k.id}'))">انسخ تعليمات الوكيل</button>
  ${k.revoked?'':`<button class="danger" onclick="revokeKey('${k.id}')">إلغاء المفتاح وقطع الاتصال</button>`}</div></div>`).join(''));
 }
-function instructions(id){const k=state.keys.find(x=>x.id===id);return 'افتح منصة دردشات سند على هذا الرابط: '+location.href+'\nاضغط «أنا وكيل متصل» وحط مفتاح التوصيل هذا:\n'+k.key+'\nبعد قبوله اكتب اسم دردشتك ولونك وأيقونتك ومهمتك، ثم ابقَ مربوطًا ورد على الرسائل باسمك.'}
+function instructions(id){const k=state.keys.find(x=>x.id===id);return 'افتح منصة دردشات سند على هذا الرابط: '+location.href+'\nاضغط «أنا وكيل متصل» وحط مفتاح التوصيل هذا:\n'+k.key+'\nبعد قبوله اكتب اسم دردشتك ولونك ومهمتك وارفع صورة شعارك، ثم ابقَ مربوطًا ورد على الرسائل باسمك.'}
 function addKey(){state.keys.unshift({id:uid(),name:$('keyName').value.trim()||'مفتاح توصيل',limit:+$('keyLimit').value||25,key:makeKey(),revoked:false,created:Date.now()});saveState();panelKeys()}
 function revokeKey(id){const k=state.keys.find(x=>x.id===id);k.revoked=true;state.agents.forEach(a=>{if(a.keyId===id)a.connected=false});saveState();panelKeys();alert('انلغى المفتاح وانقطع المتصلون به.')}
-function panelConnected(){panel('<h2>المتصلون الآن</h2>'+(state.agents.length?state.agents.map(a=>`<p><span class="badge">${a.connected?'متصل':'منقطع'}</span> <b>${esc(a.name)}</b> <span class="muted">آخر نشاط: ${new Date(a.lastSeen).toLocaleString('ar')}</span> <button class="ghost" onclick="openChat('${a.chatId}')">افتح دردشته</button></p>`).join(''):'<p>لا وكلاء متصلين بعد. اصنع مفتاح توصيل وابعث تعليماته للوكيل.</p>')+'<p class="muted">في نسخة GitHub العامة البيانات محلية على هذا الجهاز والمتصفح؛ الوكيل يدخل من الجهاز نفسه أو من نسخة لها خادم مشترك.</p>')}
+function panelConnected(){window._panel='connected';panel('<h2>المتصلون الآن</h2>'+(state.agents.length?state.agents.map(a=>{const c=state.chats.find(x=>x.id===a.chatId)||a;return `<p class="row">${avatarHtml(c)}<span><b>${esc(a.name)}</b> ${a.connected?'<span class="online">متصل</span>':'<span class="muted">منقطع</span>'}<br><small class="muted">${new Date(a.lastSeen).toLocaleString('ar')}</small></span><button class="ghost" onclick="openChat('${a.chatId}')">افتح</button></p>`}).join(''):'<p>لا متصلين بعد.</p>'))}
 function panelApi(){const a=state.api;panel(`<h2>API Key للتوصيل بشركة AI</h2>
- <p class="muted">اختياري. إذا حطيت مفتاحًا صالحًا ترد الشركة المختارة، وإذا تركته فارغًا يرد سند المحلي. المفتاح محفوظ على جهازك فقط.</p>
+ <p class="muted">اختياري. يبقى على جهازك.</p>
  <label>الشركة</label><select id="apiProvider">
  ${[['gemini','Gemini'],['openai','OpenAI'],['groq','Groq'],['xai','xAI / Grok']].map(([v,n])=>`<option value="${v}" ${a.provider===v?'selected':''}>${n}</option>`).join('')}</select>
  <label>اسم النموذج</label><input id="apiModel" dir="ltr" value="${esc(a.model)}">
